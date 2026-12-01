@@ -61,14 +61,10 @@
 #define PAUSA_WATCHDOG_ESP32         35              // Pausa (s)  para modificar el tiempo de watchdog por defecto del ESP32
 #define PAUSA_ACTUALIZAR_DHT22       30000           // Pausa (ms) para actualizar los datos del DHT22
 #define PAUSA_ACTUALIZAR_OTA         5000            // Pausa (ms) para comprobar actualizaciones OTA
-#define TIMEOUT_HTTP                 10000            // Utilizado en conexiones http
+#define TIMEOUT_HTTP                 10000           // Utilizado en conexiones http
 #define TIMEOUT_CNX_WIFI             10              // Utilizado en la conexion a WIFI (seg)
 
 #define UART_VELOCIDAD_ESP32         115200          // Velocidad del puerto serie 
-
-// NTP: sustituir por el servidor horario local si la red no tiene Internet
-const char SERVIDOR_NTP_1 [] = "pool.ntp.org";
-const char SERVIDOR_NTP_2 [] = "time.google.com";
 
 // ----------------------------------------------------
 // Definiciones relacionadas con el control general del
@@ -88,8 +84,8 @@ const char SERVIDOR_NTP_2 [] = "time.google.com";
 
 // ----------------------------------------------------
 // 
-// Defines relacionados con la gestion del WIFI y el 
-// servidor de actualizaciones
+// Defines relacionados con la gestion del WIF, el 
+// servidor de actualizaciones y firmas de los ficheros
 //
 // ----------------------------------------------------
                                                      
@@ -97,13 +93,18 @@ const char SERVIDOR_NTP_2 [] = "time.google.com";
 #define WIFI_ERROR                   1
 #define WIFI_CANCELADO               2
 
-const IPAddress  SERVIDOR_ACTUALIZACIONES_IP(192, 168, 1, 44);   // IP del Servidor de Ficheros
+
+const char        SERVIDOR_NTP_1                 [] = "pool.ntp.org";   // NTP: sustituir por el servidor horario local no hay acceso a Internet  
+const char        SERVIDOR_NTP_2                 [] = "time.google.com";
+
+const IPAddress  SERVIDOR_ACTUALIZACIONES_IP(192, 168, 1, 44);          // IP del Servidor de Ficheros
 const char       SERVIDOR_ACTUALIZACIONES_DNS    [] = "ota.home.arpa";
-const char       SERVIDOR_ACTUALIZACIONES_PUERTO [] = "8443"; 
+const int        SERVIDOR_ACTUALIZACIONES_PUERTO    = 8443; 
 const char       SERVIDOR_CARPETA_FIRMWARE       [] = "firmware";
 
-const char       IDE_FICHERO_VERSION             [] = "version.txt";
 const char       IDE_FICHERO_FIRMWARE            [] = "firmware.bin";
+const char       IDE_FICHERO_FIRMWARE_JSON       [] = "firmware.json";
+const char       IDE_FICHERO_FIRMWARE_SIG        [] = "firmware.sig";
 
 const char       IDE_WIFI_SSID                   [] = "MOVISTAR_2707";
 const char       IDE_WIFI_PASSWORD               [] = "00Baphomet2024potter#";
@@ -111,8 +112,21 @@ const char       IDE_WIFI_PASSWORD               [] = "00Baphomet2024potter#";
 const char       OTA_USUARIO                     [] = "arduinoOTA";
 const char       OTA_CLAVE                       [] = "PruebaOTA_2026!";
 
-const char       IDE_VERSION_ACTUAL              [] = "1.0.1";
-const char       IDE_VERSION_MAX_CARACTERES         = 5;
+const char       IDE_VERSION_ACTUAL              [] = "1.0.0";
+
+
+#define OTA_MANIFIESTO_MAX_BYTES 4096
+#define OTA_FIRMA_MAX_BYTES       256
+
+// ----------------------------------------------------
+// 
+// ----------------------------------------------------
+struct DatosFirmwareOTA
+{
+  String   version;
+  uint32_t size;
+  uint8_t  sha256[32];
+};
 
 
 // ----------------------------------------------------

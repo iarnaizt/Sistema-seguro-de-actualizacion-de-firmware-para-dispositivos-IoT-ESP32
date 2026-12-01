@@ -72,6 +72,7 @@ int cnx_WIFI(void)
      
                probarConexionTCP(); // Pruebas de conexion existentes
                probarConexionTLS();
+
                break;
              }
           else
@@ -154,7 +155,7 @@ bool configurarDNS_OTA(void)
            resultado = true;
          }
      }
- else
+  else
      {
        Serial.println("ERROR: interfaz WIFI no encontrada");
      }
@@ -175,14 +176,15 @@ void probarDNS_OTA(void)
 
   Serial.println("Probando DNS OTA...");
 
-  if ( WiFi.hostByName("ota.home.arpa", ipServidor) )
+  if ( WiFi.hostByName(SERVIDOR_ACTUALIZACIONES_DNS, ipServidor) )
      {
        Serial.print("DNS OTA: ");
        Serial.println(ipServidor);
      }
   else
      {
-       Serial.println("ERROR resolviendo ota.home.arpa");
+       Serial.print("ERROR resolviendo ");
+       Serial.println(SERVIDOR_ACTUALIZACIONES_DNS);
      }
 }
 
@@ -202,10 +204,10 @@ void probarConexionTCP(void)
   Serial.println();
   Serial.println("=== PRUEBA TCP ===");
 
-  Serial.printf("Conectando a %s:%s\n",SERVIDOR_ACTUALIZACIONES_IP.toString().c_str(),SERVIDOR_ACTUALIZACIONES_PUERTO);
+  Serial.printf("Conectando a %s:%d\n",SERVIDOR_ACTUALIZACIONES_IP.toString().c_str(),SERVIDOR_ACTUALIZACIONES_PUERTO);
   
-  if ( cliente.connect(ipServidor, 8443) ) { Serial.println("TCP: Conexion correcta"); }
-  else                                     { Serial.println("TCP: ERROR de conexion"); }
+  if ( cliente.connect(ipServidor, SERVIDOR_ACTUALIZACIONES_PUERTO) ) { Serial.println("TCP: Conexion correcta"); }
+  else                                                                { Serial.println("TCP: ERROR de conexion"); }
 
   cliente.stop();
 }
@@ -239,10 +241,10 @@ void probarConexionTLS(void)
 
        Serial.printf("TLS: Fecha UTC = %04d-%02d-%02d %02d:%02d:%02d\n",
                      fechaUTC.tm_year + 1900,
-                     fechaUTC.tm_mon + 1,
-                     fechaUTC.tm_mday,
-                     fechaUTC.tm_hour,
-                     fechaUTC.tm_min,
+                     fechaUTC.tm_mon  + 1   ,
+                     fechaUTC.tm_mday       ,
+                     fechaUTC.tm_hour       ,
+                     fechaUTC.tm_min        ,
                      fechaUTC.tm_sec
                     );
 
@@ -250,9 +252,9 @@ void probarConexionTLS(void)
        cliente.setCACert(OTA_CA_CERT); // Certificado de nuestra CA privada
        cliente.setTimeout(10);
 
-       Serial.println("TLS: Conectando a ota.home.arpa:8443");
+       Serial.printf("TLS: Conectando a %s:%d\n",SERVIDOR_ACTUALIZACIONES_DNS,SERVIDOR_ACTUALIZACIONES_PUERTO);
 
-       if ( cliente.connect("ota.home.arpa", 8443) )
+       if ( cliente.connect(SERVIDOR_ACTUALIZACIONES_DNS, SERVIDOR_ACTUALIZACIONES_PUERTO) )
           {
             Serial.println("TLS: Conexion segura correcta");
           }

@@ -1,0 +1,100 @@
+FIRMA DIGITAL DEL FIRMWARE OTA - NANO ESP32
+==========================================
+
+Fase actual: preparación y comprobación en Windows/Kali del paquete firmado.
+NO instalar todavía estos archivos como sustituto del OTA actual: el Nano
+NO verifica aún esta firma. Mantener version.txt y el flujo OTA existente.
+
+REQUISITOS
+----------
+Python 3.10+ y cryptography:
+  Windows: python -m pip install cryptography
+  Kali:    python3 -m pip install cryptography
+En Kali puede ser necesario activar un venv si pip está protegido por el sistema.
+
+ESTRUCTURA PROPUESTA
+--------------------
+Nano_ESP32_OTA/
+  Firma_Firmware/
+    gestionar_firma_firmware.py
+    LEEME_Firma_Firmware.txt
+    Claves/                  <-- PRIVADA, NO copiar a ServidorOTA
+      firma_privada.pem      <-- cifrada con contraseña
+      firma_publica.pem      <-- se incorporará al Nano ESP32
+    Publicacion/             <-- resultado de firmar, SIN secretos
+      firmware.bin
+      firmware.json
+      firmware.sig
+
+PASO 1: CREAR CLAVES (SOLO UNA VEZ)
+------------------------------------
+Desde Firma_Firmware:
+  Windows: python gestionar_firma_firmware.py crear-claves --directorio Claves
+  Kali:    python3 gestionar_firma_firmware.py crear-claves --directorio Claves
+
+Elegir una contraseña fuerte cuando el script la solicite. La clave privada
+se escribe cifrada en PKCS#8 PEM. Hacer copia de seguridad segura y separada.
+NO usar ca.key ni servidor.key del sistema HTTPS para firmar firmware.
+
+PASO 2: FIRMAR BINARIO COMPILADO
+--------------------------------
+Copiar el .bin compilado a una ruta local apropiada; aquí se usa como ejemplo
+../Build/firmware.bin. Sustituir por la ubicación real y la versión real.
+
+  Windows:
+    python gestionar_firma_firmware.py firmar --firmware "..\Build\firmware.bin" --version 1.0.2 --clave "Claves\firma_privada.pem" --salida Publicacion
+
+  Kali:
+    python3 gestionar_firma_firmware.py firmar --firmware ../Build/firmware.bin --version 1.0.2 --clave Claves/firma_privada.pem --salida Publicacion
+
+La salida contiene:
+- firmware.bin: copia de los bytes originales.
+- firmware.json: datos exactos UTF-8, sin espacios innecesarios, con salto de línea final.
+- firmware.sig: bytes BINARIOS de firma ECDSA P-256, ASN.1 DER (NO texto/base64).
+
+La firma se calcula sobre TODOS los bytes exactos de firmware.json con
+ECDSA + SHA-256. El JSON contiene los campos schema, version, size, sha256.
+El sha256 del manifiesto se calcula sobre firmware.bin original. Su firma
+autoriza indirectamente ese firmware al exigir que el Nano compruebe el hash.
+
+PASO 3: VERIFICAR EN EL PC
+--------------------------
+  Windows:
+    python gestionar_firma_firmware.py verificar --directorio Publicacion --publica "Claves\firma_publica.pem"
+  Kali:
+    python3 gestionar_firma_firmware.py verificar --directorio Publicacion --publica Claves/firma_publica.pem
+
+Debe mostrar "VERIFICACIÓN CORRECTA". Si se modifica un solo byte de JSON,
+firma o binario, la verificación debe fallar.
+
+REGLAS IMPORTANTES DE SEGURIDAD Y PUBLICACION
+---------------------------------------------
+1. NO colocar Claves/firma_privada.pem en ServidorOTA ni en carpetas web.
+2. No regenerar las claves sin plan de actualización de la clave pública del Nano.
+3. El firmware.json firmado NO ofrece cifrado del firmware.bin; garantiza
+   autenticidad/integridad cuando el Nano realiza la validación correcta.
+4. Los tres ficheros de Publicacion son un conjunto inseparable. Un reemplazo
+   de tres ficheros NO es atómico globalmente. Para producción conviene usar
+   nombres/versiones inmutables y publicar el manifiesto al final, o cambio
+   atómico de directorios con una estrategia de recuperación.
+5. Cuando implementemos el Nano, deberá verificar la firma de firmware.json
+   ANTES de aceptar sus metadatos y verificar el hash final del binario ANTES
+   de activar la nueva partición OTA. Rechazar versiones antiguas y considerar
+   protecciones antirretroceso según el caso.
+6. No mezclar esta clave de firma con la autoridad certificadora TLS. HTTPS
+   y HTTP Basic siguen siendo necesarios.
+7. En esta fase NO copiar los ficheros a ServidorOTA/firmware: primero
+   adaptaremos y probaremos comprobar_OTA() y actualizarFirmware().
+
+CONTRATO PARA LA FUTURA VERIFICACION EN ESP32
+--------------------------------------------
+- Curva: NIST P-256 (secp256r1), ECDSA con SHA-256.
+- Clave pública: SubjectPublicKeyInfo PEM, archivo firma_publica.pem.
+- Firma: ASN.1 DER binario sobre los bytes EXACTOS de firmware.json.
+- Manifiesto: UTF-8, JSON compacto con \n final; máximo 4096 bytes.
+- Campos esperados: schema="nano-esp32-ota-manifest-v1", version (cadena),
+  size (entero positivo), sha256 (64 caracteres hexadecimales minúsculos).
+- Verificar bytes exactos del manifiesto, sin reformatear ni volver a
+  serializar antes de verificar su firma.
+- Comparar SHA-256 y tamaño del binario realmente descargado.
+
